@@ -1,0 +1,893 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>마블 시티</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>tailwind.config={theme:{extend:{fontFamily:{display:['Jua','Noto Sans KR','sans-serif']}}}}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<style>
+/* 레이아웃 콘셉트: 하늘색 테이블 위의 28칸 순환 보드(8x8 외곽) + 오른쪽 플레이어/로그 패널 */
+:root{
+  color-scheme:light;
+  --bg:#DCF0FF;      /* 하늘 */
+  --ink:#17254A;     /* 진한 남색 */
+  --muted:#5B6B8C;
+  --card:#FFFFFF;
+  --line:#B9D2EE;
+  --pop:#FFC93C;     /* 주요 버튼 노랑 */
+  --p1:#EF4444; --p2:#2F6BFF; --p3:#1FB86B; --p4:#9B5CF6;
+}
+body{
+  background:var(--bg);color:var(--ink);
+  font-family:'Noto Sans KR',system-ui,sans-serif;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:12px 40px;
+}
+.muted{color:var(--muted)}
+
+/* 버튼 */
+.btn{font-family:Jua,'Noto Sans KR',sans-serif;font-size:1.05rem;line-height:1.1;color:var(--ink);background:var(--pop);
+  border:2.5px solid var(--ink);border-radius:999px;padding:.55em 1.2em;box-shadow:0 4px 0 var(--ink);
+  cursor:pointer;transition:transform .08s,box-shadow .08s,filter .15s}
+.btn:hover:not(:disabled){filter:brightness(1.05)}
+.btn:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.btn:focus-visible,.seg button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--p2);outline-offset:2px}
+.btn:disabled{opacity:.45;cursor:not-allowed;box-shadow:0 2px 0 var(--ink)}
+.btn-ghost{background:#fff}
+.btn-sm{font-size:.9rem;padding:.45em 1em;box-shadow:0 3px 0 var(--ink)}
+.btn-roll{font-size:clamp(16px,3.4cqw,28px);padding:.6em 1.5em}
+
+/* 보드 */
+.board-wrap{container-type:inline-size;width:100%;max-width:820px;margin-inline:auto}
+.board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));
+  gap:clamp(2px,.55cqw,6px);aspect-ratio:1/1;width:100%;background:var(--ink);padding:clamp(4px,1cqw,10px);
+  border-radius:clamp(14px,3cqw,28px);box-shadow:0 8px 0 rgba(23,37,74,.25)}
+.tile{position:relative;min-width:0;min-height:0;border-radius:clamp(3px,.9cqw,9px)}
+.tile-in{height:100%;display:flex;flex-direction:column;align-items:center;background:#fff;
+  border-radius:clamp(3px,.9cqw,9px);overflow:hidden}
+.tile-here{z-index:3;box-shadow:0 0 0 clamp(2px,.6cqw,5px) var(--pc)}
+.band{width:100%;flex:0 0 22%}
+.tname{font-weight:900;font-size:clamp(8.5px,2.1cqw,16px);line-height:1.1;text-align:center;margin-top:.25em;word-break:keep-all}
+.tprice{display:flex;align-items:center;justify-content:center;gap:.15em;font-weight:700;font-size:clamp(8px,1.8cqw,14px);color:#3E4E72;margin-top:.15em;font-variant-numeric:tabular-nums}
+.tbar{width:100%;height:clamp(3px,.9cqw,8px);margin-top:auto}
+.corner .tile-in{justify-content:center;gap:.15em;text-align:center}
+.cname{font-family:Jua,sans-serif;font-size:clamp(10px,2.7cqw,22px);line-height:1.05}
+.csub{font-size:clamp(7px,1.4cqw,12px);line-height:1.15;color:#33436A;font-weight:700}
+.qmark{display:grid;place-items:center;width:clamp(14px,3.6cqw,30px);height:clamp(14px,3.6cqw,30px);border-radius:50%;
+  background:#fff;border:2px solid var(--ink);font-family:Jua,sans-serif;font-size:clamp(9px,2.3cqw,19px)}
+.olympic-badge{position:absolute;top:-4px;right:-3px;z-index:4;background:#FFC93C;border:2px solid var(--ink);border-radius:999px;
+  font-size:clamp(7px,1.4cqw,11px);font-weight:900;padding:0 .35em;line-height:1.4}
+.tokens{position:absolute;left:0;right:0;bottom:-4px;display:flex;justify-content:center;z-index:5;pointer-events:none}
+.token{width:clamp(14px,3.3cqw,26px);height:clamp(14px,3.3cqw,26px);margin-inline:-.18em;border-radius:50%;border:2px solid #fff;color:#fff;
+  font-family:Jua,sans-serif;font-size:clamp(8px,1.8cqw,13px);line-height:1;display:grid;place-items:center;box-shadow:0 2px 0 rgba(0,0,0,.3)}
+.token-active{animation:hop .5s ease-in-out infinite alternate}
+@keyframes hop{from{transform:translateY(0)}to{transform:translateY(-24%)}}
+
+/* 보드 중앙 */
+.center{grid-area:2/2/8/8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(6px,1.8cqw,16px);
+  padding:clamp(6px,2cqw,20px);text-align:center;border-radius:clamp(10px,2.4cqw,22px);min-width:0;
+  background:repeating-linear-gradient(45deg,#EAF6FF 0 14px,#F6FBFF 14px 28px)}
+.turn-badge{color:#fff;font-family:Jua,sans-serif;font-size:clamp(13px,3cqw,26px);padding:.2em .9em;border-radius:999px;border:2.5px solid var(--ink);box-shadow:0 3px 0 var(--ink);max-width:100%}
+.dice-row{display:flex;gap:clamp(8px,2cqw,18px)}
+.die{width:clamp(34px,10cqw,80px);height:clamp(34px,10cqw,80px);border-radius:20%;background:#fff;border:2.5px solid var(--ink);
+  display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:13%;gap:4%;box-shadow:0 4px 0 var(--ink)}
+.die i{border-radius:50%}
+.die i.on{background:var(--ink)}
+.die.rolling{animation:tumble .4s linear infinite}
+.die-empty{display:grid;place-items:center;font-family:Jua,sans-serif;font-size:clamp(16px,4.5cqw,34px);color:var(--line)}
+@keyframes tumble{0%{transform:rotate(0) translateY(0)}25%{transform:rotate(90deg) translateY(-10%)}50%{transform:rotate(180deg) translateY(0)}75%{transform:rotate(270deg) translateY(-10%)}100%{transform:rotate(360deg) translateY(0)}}
+.double-tag{font-family:Jua,sans-serif;background:var(--pop);border:2px solid var(--ink);border-radius:999px;padding:.05em .8em;font-size:clamp(11px,2.3cqw,19px);animation:pop .3s ease-out}
+.c-msg{font-weight:700;font-size:clamp(11px,2.3cqw,19px);line-height:1.35;max-width:92%;min-height:2.7em;display:flex;align-items:center;justify-content:center}
+@keyframes pop{0%{transform:scale(.8);opacity:0}100%{transform:scale(1);opacity:1}}
+
+/* 카드(찬스) */
+.cardface{border:3px solid var(--ink);border-radius:18px;background:#fff;padding:14px 16px;box-shadow:0 5px 0 var(--ink);animation:pop .3s ease-out;text-align:center}
+.cardface .ct{font-family:Jua,sans-serif;font-size:1.5rem;line-height:1.1}
+.cardface.compact{padding:clamp(4px,1.2cqw,10px) clamp(8px,2cqw,16px);max-width:90%}
+.cardface.compact .ct{font-size:clamp(13px,2.8cqw,22px)}
+.cardface.compact .cd{font-size:clamp(10px,1.9cqw,15px)}
+
+/* 사이드 패널 */
+.pcard{background:#fff;border:2.5px solid var(--ink);border-radius:18px;padding:12px;box-shadow:0 4px 0 var(--ink);transition:box-shadow .2s}
+.pcard-active{box-shadow:0 4px 0 var(--ink),0 0 0 5px var(--pc)}
+.pcard-out{opacity:.55;filter:grayscale(.6)}
+.avatar{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:50%;border:2.5px solid var(--ink);color:#fff;font-family:Jua,sans-serif;font-size:1.1rem}
+.tag{font-size:.7rem;font-weight:700;border:1.5px solid var(--ink);border-radius:999px;padding:0 .55em;line-height:1.6;background:#fff}
+.tag-turn{color:#fff}
+.tag-out{background:var(--ink);color:#fff}
+.chip{display:inline-flex;align-items:center;gap:3px;border:1.5px solid var(--ink);border-radius:999px;padding:1px 8px 1px 9px;font-size:.78rem;font-weight:700;line-height:1.5}
+.money{font-family:Jua,sans-serif;font-size:1.45rem;line-height:1;font-variant-numeric:tabular-nums}
+.delta{display:inline-block;font-size:.8rem;font-weight:900;margin-right:4px;animation:pop .25s ease-out}
+.panel{background:#fff;border:2.5px solid var(--ink);border-radius:18px;box-shadow:0 4px 0 var(--ink)}
+.log-item{display:flex;gap:8px;align-items:flex-start;padding:6px 10px;border-left:5px solid var(--lc,#9AA8C4);font-size:.84rem;line-height:1.4}
+.log-item:nth-child(even){background:#F4F9FF}
+.log-new{background:#FFF6D6!important}
+.dot{flex:none;width:10px;height:10px;border-radius:50%;margin-top:.4em;border:1.5px solid var(--ink)}
+
+/* 모달 */
+.overlay{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:rgba(23,37,74,.55);
+  padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.modal-panel{width:100%;max-width:440px;max-height:100%;overflow:auto;background:#fff;border:3px solid var(--ink);border-radius:24px;box-shadow:0 8px 0 var(--ink);animation:pop .22s ease-out}
+.modal-head{color:#fff;padding:14px 20px;border-bottom:3px solid var(--ink)}
+.seg{display:inline-flex;border:2.5px solid var(--ink);border-radius:999px;overflow:hidden;background:#fff}
+.seg button{padding:.3em .9em;font-weight:700;font-size:.9rem}
+.seg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+table.rate{width:100%;border-collapse:collapse;font-size:.86rem;font-variant-numeric:tabular-nums}
+table.rate th,table.rate td{padding:5px 8px;text-align:right;border-bottom:1.5px solid var(--line)}
+table.rate th:first-child,table.rate td:first-child{text-align:left}
+table.rate th{font-size:.75rem;color:var(--muted)}
+.opt{width:100%;text-align:left;display:flex;align-items:center;gap:12px;background:#fff;border:2.5px solid var(--ink);border-radius:16px;padding:10px 14px;
+  box-shadow:0 3px 0 var(--ink);cursor:pointer;transition:transform .08s,box-shadow .08s,background .15s}
+.opt:hover:not(:disabled){background:#FFF6D6}
+.opt:active:not(:disabled){transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.opt:focus-visible{outline:3px solid var(--p2);outline-offset:2px}
+.opt:disabled{opacity:.45;cursor:not-allowed}
+input[type=text]{border:2.5px solid var(--ink);border-radius:12px;padding:.35em .7em;background:#fff;min-width:0;width:100%;font-weight:700}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+</style>
+
+<div id="root"><p style="padding:40px 0;text-align:center;font-weight:700">마블 시티를 불러오는 중…</p></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>
+<script>
+// ===== LOGIC START =====
+const BOARD_SIZE = 28, SALARY = 20, JAIL_FEE = 20, JAIL_TURNS = 3, OLYMPIC_BONUS = 20, MAX_ROUND = 60;
+const LEVELS = ['토지', '별장', '빌딩', '랜드마크'];
+const TOLL_MULT = [0.3, 0.9, 2.2, 5];   // 가격 대비 통행료 배수
+const BUILD_MULT = [0, 0.5, 1, 2];      // 가격 대비 건설비 배수
+const REGIONS = [
+  { name: '아시아', color: '#7DD3FC' },
+  { name: '지중해', color: '#FDBA74' },
+  { name: '유럽', color: '#C4B5FD' },
+  { name: '태평양', color: '#86EFAC' },
+];
+const PLAYER_COLORS = ['#EF4444', '#2F6BFF', '#1FB86B', '#9B5CF6'];
+const C = (name, price, region) => ({ type: 'city', name, price, region });
+const CH = { type: 'chance', name: '찬스' };
+const TILES = [
+  { type: 'start', name: '출발' },
+  C('타이베이', 6, 0), C('베이징', 6, 0), CH, C('마닐라', 8, 0), C('방콕', 8, 0), C('싱가포르', 10, 0),
+  { type: 'island', name: '무인도' },
+  C('두바이', 12, 1), C('이스탄불', 12, 1), CH, C('아테네', 14, 1), C('로마', 14, 1), C('마드리드', 16, 1),
+  { type: 'olympic', name: '올림픽' },
+  C('베를린', 18, 2), C('파리', 18, 2), CH, C('런던', 20, 2), C('취리히', 22, 2), C('스톡홀름', 22, 2),
+  { type: 'key', name: '황금열쇠' },
+  C('시드니', 24, 3), C('서울', 26, 3), CH, C('도쿄', 28, 3), C('하와이', 30, 3), C('뉴욕', 32, 3),
+];
+const CARDS = [
+  { id: 'goStart', title: '출발지로 이동', desc: '출발점으로 곧장 이동해요. 월급 ' + SALARY + '만을 받습니다.', tone: 'good' },
+  { id: 'goIsland', title: '무인도 이동', desc: '앗! 무인도로 표류했어요. ' + JAIL_TURNS + '턴 쉬거나 ' + JAIL_FEE + '만을 내고 탈출하세요.', tone: 'bad' },
+  { id: 'bonus30', title: '보너스 획득', desc: '뜻밖의 상금 30만을 받아요!', amount: 30, tone: 'good' },
+  { id: 'bonus50', title: '복권 당첨', desc: '복권에 당첨! 50만을 받아요!', amount: 50, tone: 'good' },
+  { id: 'shield', title: '통행료 면제권', desc: '다음 통행료 한 번을 면제받아요.', tone: 'good' },
+  { id: 'fine', title: '세금 고지서', desc: '세금 20만을 은행에 납부해요.', amount: 20, tone: 'bad' },
+  { id: 'birthday', title: '생일 파티', desc: '다른 플레이어에게 10만씩 축하금을 받아요.', amount: 10, tone: 'good' },
+  { id: 'forward3', title: '3칸 전진', desc: '바람을 타고 3칸 앞으로 이동해요!', tone: 'neutral' },
+];
+
+const fmt = n => n + '만';
+const clone = s => JSON.parse(JSON.stringify(s));
+const cur = s => s.players[s.turn];
+const rnd = n => Math.floor(Math.random() * n);
+const buildCost = (idx, from, to) => {
+  let c = 0;
+  for (let k = from + 1; k <= to; k++) c += Math.round(TILES[idx].price * BUILD_MULT[k]);
+  return c;
+};
+const baseToll = (idx, level) => Math.max(1, Math.round(TILES[idx].price * TOLL_MULT[level]));
+const tollOf = (s, idx) => {
+  const pr = s.props[idx];
+  const base = baseToll(idx, pr ? pr.level : 0);
+  return s.olympic === idx ? base * 2 : base;
+};
+const netWorth = (s, p) => p.money + p.cities.reduce((a, i) => a + TILES[i].price + buildCost(i, 0, s.props[i].level), 0);
+
+function log(s, text, kind, pid) {
+  s.logId = (s.logId || 0) + 1;
+  s.log.push({ id: s.logId, text, kind: kind || 'info', pid: pid == null ? null : pid });
+  if (s.log.length > 120) s.log.shift();
+}
+
+function newGame(config, startMoney) {
+  startMoney = startMoney || 300;
+  const players = config.map((c, i) => ({
+    id: i, name: c.name, isBot: !!c.isBot, color: PLAYER_COLORS[i], money: startMoney, pos: 0,
+    cities: [], bankrupt: false, jail: 0, shield: 0, doubles: 0,
+  }));
+  const s = {
+    players, props: Array(BOARD_SIZE).fill(null), olympic: null, turn: 0, round: 1, phase: 'roll',
+    dice: null, isDouble: false, extra: false, moveLeft: 0, card: null, winner: null,
+    log: [], logId: 0, startMoney, config: config.map(c => ({ name: c.name, isBot: !!c.isBot })),
+  };
+  log(s, '게임 시작! 모두 ' + fmt(startMoney) + '으로 출발해요.', 'sys');
+  log(s, '라운드 1 · ' + players[0].name + ' 차례', 'turn', 0);
+  return s;
+}
+
+function goBankrupt(s, p) {
+  p.bankrupt = true; p.money = 0;
+  p.cities.forEach(i => { s.props[i] = null; if (s.olympic === i) s.olympic = null; });
+  p.cities = [];
+  s.isDouble = false;
+  log(s, p.name + ' 파산! 보유 도시가 모두 은행으로 돌아갑니다.', 'bankrupt', p.id);
+}
+
+function sendIsland(s, p) {
+  p.pos = 7; p.jail = JAIL_TURNS; p.doubles = 0; s.isDouble = false;
+  log(s, p.name + ' 무인도로 이동! (' + JAIL_TURNS + '턴 대기)', 'card', p.id);
+}
+
+function finish(s) {
+  const alive = s.players.filter(x => !x.bankrupt);
+  if (alive.length <= 1) {
+    s.phase = 'gameover'; s.winner = alive[0] ? alive[0].id : null; s.card = null; s.extra = false;
+    if (alive[0]) log(s, alive[0].name + ' 최종 승리! 🏆', 'win', alive[0].id);
+    return s;
+  }
+  const p = cur(s);
+  if (!p.bankrupt && s.isDouble) {
+    s.isDouble = false; s.extra = true; s.phase = 'roll';
+    log(s, '더블! ' + p.name + ' 한 번 더 굴립니다.', 'turn', p.id);
+    return s;
+  }
+  if (!p.bankrupt) p.doubles = 0;
+  const prev = s.turn;
+  let i = prev;
+  do { i = (i + 1) % s.players.length; } while (s.players[i].bankrupt);
+  if (i <= prev) s.round++;
+  if (s.round > MAX_ROUND) {
+    s.round = MAX_ROUND;
+    const best = alive.slice().sort((a, b) => netWorth(s, b) - netWorth(s, a))[0];
+    s.phase = 'gameover'; s.winner = best.id; s.card = null; s.extra = false; s.timeUp = true;
+    log(s, MAX_ROUND + '라운드 종료! 총자산 1위 ' + best.name + ' 승리 🏆', 'win', best.id);
+    return s;
+  }
+  s.turn = i; s.phase = 'roll'; s.extra = false; s.isDouble = false; s.card = null;
+  log(s, '라운드 ' + s.round + ' · ' + s.players[i].name + ' 차례', 'turn', i);
+  return s;
+}
+
+function upgradeOptions(s) {
+  const p = cur(s), pr = s.props[p.pos];
+  if (!pr) return [];
+  const out = [];
+  for (let lv = pr.level + 1; lv <= 3; lv++) {
+    const cost = buildCost(p.pos, pr.level, lv);
+    if (p.money - cost >= 1) out.push({ level: lv, cost });
+  }
+  return out;
+}
+
+function land(s) {
+  const p = cur(s), idx = p.pos, t = TILES[idx];
+  s.moveLeft = 0;
+  if (t.type === 'start') return finish(s);
+  if (t.type === 'island') { log(s, p.name + ' 무인도 구경 중 (잠깐 쉬어갑니다)', 'info', p.id); return finish(s); }
+  if (t.type === 'chance' || t.type === 'key') {
+    const c = CARDS[rnd(CARDS.length)];
+    s.card = Object.assign({}, c);
+    s.phase = 'card';
+    log(s, p.name + ' ' + t.name + ' 카드: ' + c.title, 'card', p.id);
+    return s;
+  }
+  if (t.type === 'olympic') {
+    p.money += OLYMPIC_BONUS;
+    log(s, p.name + ' 올림픽 보너스 +' + fmt(OLYMPIC_BONUS), 'bonus', p.id);
+    if (p.cities.length) { s.phase = 'olympic'; return s; }
+    return finish(s);
+  }
+  const pr = s.props[idx];
+  if (!pr) {
+    if (p.money - t.price >= 1) { s.phase = 'buy'; return s; }
+    log(s, p.name + ' ' + t.name + ' 구매 자금이 부족해요', 'info', p.id);
+    return finish(s);
+  }
+  if (pr.owner === p.id) {
+    if (pr.level >= 3) { log(s, p.name + ' 내 랜드마크 ' + t.name + ' 도착', 'info', p.id); return finish(s); }
+    if (upgradeOptions(s).length) { s.phase = 'upgrade'; return s; }
+    log(s, p.name + ' ' + t.name + ' 건설 자금이 부족해요', 'info', p.id);
+    return finish(s);
+  }
+  const owner = s.players[pr.owner], toll = tollOf(s, idx);
+  const where = t.name + ' · ' + LEVELS[pr.level] + (s.olympic === idx ? ' · 올림픽 ×2' : '');
+  if (p.shield > 0) {
+    p.shield--;
+    log(s, p.name + ' 통행료 면제권 사용! (' + where + ' · ' + fmt(toll) + ' 면제)', 'toll', p.id);
+    return finish(s);
+  }
+  if (p.money - toll <= 0) {
+    const paid = Math.max(0, p.money);
+    owner.money += paid;
+    log(s, p.name + ' → ' + owner.name + ' 통행료 ' + fmt(toll) + ' 감당 불가 (' + fmt(paid) + ' 지불) · ' + where, 'toll', p.id);
+    goBankrupt(s, p);
+    return finish(s);
+  }
+  p.money -= toll; owner.money += toll;
+  log(s, p.name + ' → ' + owner.name + ' 통행료 ' + fmt(toll) + ' 지불 · ' + where, 'toll', p.id);
+  return finish(s);
+}
+
+function applyCard(s) {
+  const p = cur(s), c = s.card; s.card = null;
+  switch (c.id) {
+    case 'goStart':
+      p.pos = 0; p.money += SALARY;
+      log(s, p.name + ' 출발지로 이동 · 월급 +' + fmt(SALARY), 'bonus', p.id);
+      return finish(s);
+    case 'goIsland':
+      sendIsland(s, p); return finish(s);
+    case 'bonus30': case 'bonus50':
+      p.money += c.amount; log(s, p.name + ' 보너스 +' + fmt(c.amount), 'bonus', p.id); return finish(s);
+    case 'shield':
+      p.shield++; log(s, p.name + ' 통행료 면제권 획득', 'card', p.id); return finish(s);
+    case 'fine':
+      if (p.money - c.amount <= 0) { log(s, p.name + ' 세금 ' + fmt(c.amount) + ' 납부 불가', 'toll', p.id); goBankrupt(s, p); }
+      else { p.money -= c.amount; log(s, p.name + ' 세금 -' + fmt(c.amount), 'toll', p.id); }
+      return finish(s);
+    case 'birthday': {
+      let total = 0;
+      s.players.forEach(o => {
+        if (o.id !== p.id && !o.bankrupt) { const pay = Math.max(0, Math.min(c.amount, o.money - 1)); o.money -= pay; total += pay; }
+      });
+      p.money += total; log(s, p.name + ' 생일 축하금 +' + fmt(total), 'bonus', p.id);
+      return finish(s);
+    }
+    case 'forward3':
+      s.moveLeft = 3; s.phase = 'moving'; log(s, p.name + ' 3칸 전진!', 'card', p.id); return s;
+  }
+  return finish(s);
+}
+
+function reduce(state, action) {
+  if (action.type === 'NEW_GAME') return newGame(action.config, action.startMoney);
+  const s = clone(state);
+  const p = cur(s);
+  switch (action.type) {
+    case 'ROLL':
+      if (s.phase !== 'roll') return state;
+      s.phase = 'rolling'; s.extra = false; return s;
+    case 'PAY_ISLAND':
+      if (s.phase !== 'roll' || p.jail <= 0 || p.money - JAIL_FEE < 1) return state;
+      p.money -= JAIL_FEE; p.jail = 0;
+      log(s, p.name + ' 보석금 ' + fmt(JAIL_FEE) + ' 내고 무인도 탈출', 'toll', p.id);
+      return s;
+    case 'ROLLED': {
+      if (s.phase !== 'rolling') return state;
+      const a = action.dice[0], b = action.dice[1], dbl = a === b;
+      s.dice = [a, b]; s.isDouble = false;
+      log(s, p.name + ' 주사위 ' + a + ' + ' + b + ' = ' + (a + b) + (dbl ? ' (더블!)' : ''), 'dice', p.id);
+      if (p.jail > 0) {
+        p.doubles = 0;
+        if (dbl) { p.jail = 0; log(s, p.name + ' 더블로 무인도 탈출!', 'card', p.id); }
+        else {
+          p.jail--;
+          log(s, p.name + ' 탈출 실패 (남은 대기 ' + p.jail + '턴)', 'info', p.id);
+          return finish(s);
+        }
+      } else if (dbl) {
+        p.doubles++;
+        if (p.doubles >= 3) {
+          log(s, p.name + ' 더블 3연속! 무인도로 직행', 'card', p.id);
+          sendIsland(s, p);
+          return finish(s);
+        }
+        s.isDouble = true;
+      } else p.doubles = 0;
+      s.moveLeft = a + b; s.phase = 'moving';
+      return s;
+    }
+    case 'STEP': {
+      if (s.phase !== 'moving') return state;
+      p.pos = (p.pos + 1) % BOARD_SIZE;
+      if (p.pos === 0) { p.money += SALARY; log(s, p.name + ' 출발점 통과 · 월급 +' + fmt(SALARY), 'bonus', p.id); }
+      s.moveLeft--;
+      if (s.moveLeft <= 0) return land(s);
+      return s;
+    }
+    case 'BUY': {
+      if (s.phase !== 'buy') return state;
+      const t = TILES[p.pos];
+      if (action.yes && p.money - t.price >= 1) {
+        p.money -= t.price; s.props[p.pos] = { owner: p.id, level: 0 };
+        p.cities.push(p.pos); p.cities.sort((x, y) => x - y);
+        log(s, p.name + ' ' + t.name + ' 구매 -' + fmt(t.price), 'buy', p.id);
+      } else log(s, p.name + ' ' + t.name + ' 구매를 건너뜁니다', 'info', p.id);
+      return finish(s);
+    }
+    case 'UPGRADE': {
+      if (s.phase !== 'upgrade') return state;
+      const pr = s.props[p.pos], t = TILES[p.pos];
+      if (action.level != null && action.level > pr.level) {
+        const cost = buildCost(p.pos, pr.level, action.level);
+        if (p.money - cost >= 1) {
+          p.money -= cost; pr.level = action.level;
+          log(s, p.name + ' ' + t.name + ' ' + LEVELS[action.level] + ' 건설 -' + fmt(cost), 'build', p.id);
+        }
+      } else log(s, p.name + ' ' + t.name + ' 건설을 건너뜁니다', 'info', p.id);
+      return finish(s);
+    }
+    case 'CARD_OK':
+      if (s.phase !== 'card' || !s.card) return state;
+      return applyCard(s);
+    case 'OLYMPIC_PICK':
+      if (s.phase !== 'olympic') return state;
+      if (action.idx != null && p.cities.includes(action.idx)) {
+        s.olympic = action.idx;
+        log(s, p.name + ' ' + TILES[action.idx].name + ' 올림픽 개최! 통행료 2배', 'bonus', p.id);
+      } else log(s, p.name + ' 올림픽을 개최하지 않았어요', 'info', p.id);
+      return finish(s);
+  }
+  return state;
+}
+
+// 자동으로 진행되는 단계(주사위 굴림, 이동)와 봇의 선택
+function autoPlan(s) {
+  if (!s || s.phase === 'gameover') return null;
+  const p = cur(s);
+  if (s.phase === 'rolling') return { action: { type: 'ROLLED', dice: [1 + rnd(6), 1 + rnd(6)] }, delay: 950 };
+  if (s.phase === 'moving') return { action: { type: 'STEP' }, delay: 260 };
+  if (!p.isBot) return null;
+  switch (s.phase) {
+    case 'roll':
+      if (p.jail > 0 && p.money >= JAIL_FEE + 150) return { action: { type: 'PAY_ISLAND' }, delay: 900 };
+      return { action: { type: 'ROLL' }, delay: 850 };
+    case 'buy': {
+      const t = TILES[p.pos], left = p.money - t.price;
+      return { action: { type: 'BUY', yes: left >= 50 || (left >= 25 && t.price <= 14) }, delay: 1100 };
+    }
+    case 'upgrade': {
+      const opts = upgradeOptions(s).filter(o => p.money - o.cost >= 70);
+      const pick = opts.length ? opts[opts.length - 1] : null;
+      return { action: { type: 'UPGRADE', level: pick ? pick.level : null }, delay: 1100 };
+    }
+    case 'card': return { action: { type: 'CARD_OK' }, delay: 2000 };
+    case 'olympic': {
+      let best = null, bv = -1;
+      p.cities.forEach(i => { const v = baseToll(i, s.props[i].level); if (v > bv) { bv = v; best = i; } });
+      return { action: { type: 'OLYMPIC_PICK', idx: best }, delay: 1200 };
+    }
+  }
+  return null;
+}
+// ===== LOGIC END =====
+</script>
+
+<script>
+(function () {
+  const { useState, useEffect, useRef, useReducer } = React;
+  const html = htm.bind(React.createElement);
+
+  const DEFAULT_CONFIG = [
+    { name: '플레이어 1', isBot: false },
+    { name: '봇 1', isBot: true },
+    { name: '봇 2', isBot: true },
+    { name: '봇 3', isBot: true },
+  ];
+  const DEFAULT_COUNT = 3;
+  const CORNERS = [0, 7, 14, 21];
+
+  function posOf(i) {
+    if (i <= 7) return [8, 8 - i];
+    if (i <= 14) return [15 - i, 1];
+    if (i <= 21) return [1, i - 13];
+    return [i - 20, 8];
+  }
+
+  /* ---------- 작은 부품 ---------- */
+  function LevelIcon({ level, color, size }) {
+    const st = { width: size, height: size, flex: 'none' };
+    const stroke = '#17254A';
+    if (level === 1) return html`<svg viewBox="0 0 24 24" style=${st}><path d="M2.5 12 12 3.5l9.5 8.5h-3V21h-13v-9z" fill=${color} stroke=${stroke} strokeWidth="1.8" strokeLinejoin="round"/></svg>`;
+    if (level === 2) return html`<svg viewBox="0 0 24 24" style=${st}><rect x="5" y="3" width="14" height="18" rx="1.5" fill=${color} stroke=${stroke} strokeWidth="1.8"/><path d="M9 8h2M13 8h2M9 12h2M13 12h2M9 16h2M13 16h2" stroke="#fff" strokeWidth="1.8"/></svg>`;
+    if (level === 3) return html`<svg viewBox="0 0 24 24" style=${st}><path d="M12 1.5l2.4 5h-4.8z" fill="#FFC93C" stroke=${stroke} strokeWidth="1.5" strokeLinejoin="round"/><path d="M9 7h6l1.2 13H7.8z" fill=${color} stroke=${stroke} strokeWidth="1.8" strokeLinejoin="round"/><rect x="4.5" y="19.5" width="15" height="3" rx="1" fill="#FFC93C" stroke=${stroke} strokeWidth="1.5"/></svg>`;
+    return null;
+  }
+
+  const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+  function Die({ value, rolling }) {
+    const [face, setFace] = useState(value || 1);
+    useEffect(() => {
+      if (!rolling) { setFace(value || 1); return; }
+      const t = setInterval(() => setFace(1 + Math.floor(Math.random() * 6)), 90);
+      return () => clearInterval(t);
+    }, [rolling, value]);
+    if (value == null && !rolling) return html`<div className="die die-empty" aria-label="주사위">?</div>`;
+    return html`<div className=${'die' + (rolling ? ' rolling' : '')} role="img" aria-label=${'주사위 ' + (rolling ? '굴리는 중' : value)}>
+      ${[0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => html`<i key=${i} className=${PIPS[face].includes(i) ? 'on' : ''}></i>`)}
+    </div>`;
+  }
+
+  function Money({ value }) {
+    const prev = useRef(value);
+    const [delta, setDelta] = useState(0);
+    useEffect(() => {
+      if (prev.current !== value) {
+        setDelta(value - prev.current); prev.current = value;
+        const t = setTimeout(() => setDelta(0), 1600);
+        return () => clearTimeout(t);
+      }
+    }, [value]);
+    return html`<div className="money">
+      ${delta !== 0 ? html`<span className="delta" style=${{ color: delta > 0 ? '#12894C' : '#D12E2E' }}>${delta > 0 ? '+' : ''}${delta}</span>` : null}${value}만
+    </div>`;
+  }
+
+  function CardFace({ card, compact }) {
+    const bg = card.tone === 'good' ? '#DDF8E8' : card.tone === 'bad' ? '#FFE0E0' : '#E7EEFF';
+    return html`<div className=${'cardface' + (compact ? ' compact' : '')} style=${{ background: bg }}>
+      <div className="ct">${card.title}</div>
+      <div className="cd text-sm mt-1" style=${{ fontWeight: 700 }}>${card.desc}</div>
+    </div>`;
+  }
+
+  function Modal({ accent, title, sub, children }) {
+    return html`<div className="overlay" role="dialog" aria-modal="true" aria-label=${title}>
+      <div className="modal-panel">
+        <div className="modal-head" style=${{ background: accent || '#17254A' }}>
+          <div className="font-display text-2xl leading-tight">${title}</div>
+          ${sub ? html`<div className="text-sm" style=${{ opacity: .92 }}>${sub}</div>` : null}
+        </div>
+        <div className="p-5">${children}</div>
+      </div>
+    </div>`;
+  }
+
+  /* ---------- 보드 ---------- */
+  function Tile({ idx, s, tokens }) {
+    const t = TILES[idx], [row, col] = posOf(idx), pr = s.props[idx];
+    const owner = pr ? s.players[pr.owner] : null;
+    const p = cur(s);
+    const here = p.pos === idx && !p.bankrupt && s.phase !== 'gameover';
+    const style = { gridRow: row, gridColumn: col };
+    if (here) style['--pc'] = p.color;
+    let inner, bg = null, tip = t.name;
+    if (t.type === 'city') {
+      const toll = tollOf(s, idx);
+      tip = t.name + ' · 가격 ' + fmt(t.price) + (owner ? ' · 주인 ' + owner.name + ' · ' + LEVELS[pr.level] + ' · 통행료 ' + fmt(toll) : '');
+      if (owner) bg = 'color-mix(in srgb, ' + owner.color + ' 16%, #fff)';
+      inner = html`
+        <div className="band" style=${{ background: REGIONS[t.region].color }}></div>
+        <div className="tname">${t.name}</div>
+        <div className="tprice">
+          ${owner && pr.level > 0 ? html`<${LevelIcon} level=${pr.level} color=${owner.color} size="1.9em"/>` : null}
+          <span>${owner ? toll : t.price}만</span>
+        </div>
+        ${owner ? html`<div className="tbar" style=${{ background: owner.color }}></div>` : null}`;
+    } else if (t.type === 'start') {
+      bg = '#FFE27A';
+      inner = html`<div className="cname">출발</div><div className="csub">월급 +${SALARY}만</div>`;
+    } else if (t.type === 'island') {
+      bg = '#BDEBFF';
+      inner = html`<div className="cname">무인도</div><div className="csub">${JAIL_TURNS}턴 대기<br/>또는 ${JAIL_FEE}만 탈출</div>`;
+    } else if (t.type === 'olympic') {
+      bg = '#FFD166';
+      inner = html`<div className="cname">올림픽</div><div className="csub">보너스 +${OLYMPIC_BONUS}만<br/>통행료 ×2 개최</div>`;
+    } else if (t.type === 'key') {
+      bg = '#D8C6FF';
+      inner = html`<div className="cname">황금열쇠</div><div className="csub">카드 뽑기</div>`;
+    } else {
+      bg = '#FFC4D6';
+      inner = html`<div className="qmark">?</div><div className="tname">찬스</div>`;
+    }
+    return html`<div className=${'tile' + (CORNERS.includes(idx) ? ' corner' : '') + (here ? ' tile-here' : '')} style=${style} title=${tip}>
+      <div className="tile-in" style=${bg ? { background: bg } : {}}>${inner}</div>
+      ${s.olympic === idx ? html`<span className="olympic-badge">올림픽×2</span>` : null}
+      ${tokens.length ? html`<div className="tokens">${tokens.map(pl => html`<span key=${pl.id} className=${'token' + (pl.id === s.turn ? ' token-active' : '')} style=${{ background: pl.color }}>${pl.id + 1}</span>`)}</div>` : null}
+    </div>`;
+  }
+
+  function statusText(s) {
+    const p = cur(s);
+    switch (s.phase) {
+      case 'roll': return p.isBot ? p.name + ' 주사위 준비 중…' : (p.jail > 0 ? '무인도 ' + p.jail + '턴 남음 · 더블이 나오면 바로 탈출!' : '주사위를 굴려 보세요!');
+      case 'rolling': return '데굴데굴…';
+      case 'moving': return s.moveLeft + '칸 남았어요';
+      case 'buy': return p.isBot ? p.name + ' 구매를 고민 중…' : '도시를 구매할까요?';
+      case 'upgrade': return p.isBot ? p.name + ' 건설을 고민 중…' : '건물을 올릴까요?';
+      case 'card': return p.isBot ? p.name + ' 카드 공개!' : '카드를 확인하세요';
+      case 'olympic': return p.isBot ? p.name + ' 개최지를 고르는 중…' : '올림픽 개최지를 고르세요';
+      case 'gameover': return '게임 종료!';
+    }
+    return '';
+  }
+
+  function Center({ s, dispatch }) {
+    const p = cur(s);
+    const rolling = s.phase === 'rolling';
+    const canRoll = s.phase === 'roll' && !p.isBot;
+    return html`<div className="center">
+      <div className="turn-badge" style=${{ background: p.color }}>${p.name}${p.isBot ? ' · 봇' : ''} 차례</div>
+      <div className="dice-row">
+        <${Die} value=${s.dice ? s.dice[0] : null} rolling=${rolling}/>
+        <${Die} value=${s.dice ? s.dice[1] : null} rolling=${rolling}/>
+      </div>
+      ${s.extra && s.phase === 'roll' ? html`<div className="double-tag">더블! 보너스 턴</div>` : null}
+      <p className="c-msg">${statusText(s)}</p>
+      ${canRoll ? html`<div className="flex flex-col items-center gap-2">
+        <button type="button" className="btn btn-roll" onClick=${() => dispatch({ type: 'ROLL' })}>주사위 굴리기</button>
+        ${p.jail > 0 ? html`<button type="button" className="btn btn-ghost btn-sm" disabled=${p.money - JAIL_FEE < 1} onClick=${() => dispatch({ type: 'PAY_ISLAND' })}>보석금 ${fmt(JAIL_FEE)} 내고 탈출</button>` : null}
+      </div>` : null}
+      ${s.phase === 'card' && p.isBot && s.card ? html`<${CardFace} card=${s.card} compact=${true}/>` : null}
+    </div>`;
+  }
+
+  function Board({ s, dispatch }) {
+    const tokens = {};
+    s.players.forEach(pl => { if (!pl.bankrupt) (tokens[pl.pos] = tokens[pl.pos] || []).push(pl); });
+    return html`<section aria-label="게임 보드" className="board-wrap">
+      <div className="board">
+        ${TILES.map((t, i) => html`<${Tile} key=${i} idx=${i} s=${s} tokens=${tokens[i] || []}/>`)}
+        <${Center} s=${s} dispatch=${dispatch}/>
+      </div>
+    </section>`;
+  }
+
+  /* ---------- 사이드 패널 ---------- */
+  function PlayerCard({ s, pl }) {
+    const active = s.turn === pl.id && s.phase !== 'gameover' && !pl.bankrupt;
+    return html`<article className=${'pcard' + (active ? ' pcard-active' : '') + (pl.bankrupt ? ' pcard-out' : '')} style=${{ '--pc': pl.color }}>
+      <div className="flex items-center gap-3">
+        <span className="avatar" style=${{ background: pl.color }}>${pl.id + 1}</span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <strong className="truncate font-display text-lg leading-tight">${pl.name}</strong>
+            <span className="tag">${pl.isBot ? '봇' : '사람'}</span>
+            ${active ? html`<span className="tag tag-turn" style=${{ background: pl.color }}>진행 중</span>` : null}
+            ${pl.bankrupt ? html`<span className="tag tag-out">파산</span>` : null}
+          </div>
+          <div className="text-xs muted">현재 위치 · ${TILES[pl.pos].name}</div>
+        </div>
+        <div className="text-right">
+          <${Money} value=${pl.money}/>
+          <div className="text-xs muted mt-0.5">총자산 ${fmt(netWorth(s, pl))}</div>
+        </div>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-1.5">
+        ${pl.cities.length ? pl.cities.map(i => html`<span key=${i} className="chip" style=${{ background: REGIONS[TILES[i].region].color }}>
+          ${TILES[i].name}
+          ${s.props[i].level > 0 ? html`<${LevelIcon} level=${s.props[i].level} color=${pl.color} size="14px"/>` : null}
+          ${s.olympic === i ? html`<b style=${{ fontSize: '.7rem' }}>×2</b>` : null}
+        </span>`) : html`<span className="text-xs muted">보유 도시 없음</span>`}
+      </div>
+      ${(pl.shield > 0 || pl.jail > 0) && !pl.bankrupt ? html`<div className="mt-2 flex flex-wrap gap-1.5">
+        ${pl.shield > 0 ? html`<span className="tag" style=${{ background: '#DDF8E8' }}>통행료 면제권 ×${pl.shield}</span>` : null}
+        ${pl.jail > 0 ? html`<span className="tag" style=${{ background: '#BDEBFF' }}>무인도 ${pl.jail}턴 남음</span>` : null}
+      </div>` : null}
+    </article>`;
+  }
+
+  const KIND_COLOR = { dice: '#64748B', buy: '#1FB86B', build: '#2F6BFF', toll: '#EF4444', card: '#9B5CF6', bonus: '#F59E0B', bankrupt: '#17254A', turn: '#17254A', win: '#F59E0B', sys: '#9AA8C4', info: '#C5D0E6' };
+
+  function LogPanel({ s }) {
+    const items = s.log.slice().reverse().slice(0, 70);
+    return html`<section className="panel overflow-hidden" aria-label="게임 로그">
+      <div className="flex items-center justify-between px-4 py-2.5" style=${{ borderBottom: '2.5px solid var(--ink)', background: '#F4F9FF' }}>
+        <h2 className="font-display text-xl">게임 로그</h2>
+        <span className="text-xs muted">최신 순</span>
+      </div>
+      <ol className="max-h-[320px] overflow-y-auto" aria-live="polite">
+        ${items.map((l, i) => html`<li key=${l.id} className=${'log-item' + (i === 0 ? ' log-new' : '')} style=${{ '--lc': KIND_COLOR[l.kind] || '#9AA8C4', fontWeight: l.kind === 'turn' || l.kind === 'win' ? 900 : 400 }}>
+          ${l.pid != null ? html`<span className="dot" style=${{ background: s.players[l.pid].color }}></span>` : html`<span className="dot" style=${{ background: '#fff' }}></span>`}
+          <span className="min-w-0">${l.text}</span>
+        </li>`)}
+      </ol>
+    </section>`;
+  }
+
+  function Rules() {
+    return html`<details className="panel px-4 py-3 text-sm">
+      <summary className="cursor-pointer font-display text-lg">규칙 요약</summary>
+      <ul className="mt-2 grid gap-1.5 muted" style=${{ listStyle: 'disc', paddingLeft: '1.1rem' }}>
+        <li>출발점을 지나거나 도착하면 월급 ${SALARY}만을 받아요.</li>
+        <li>주사위 더블이면 한 번 더! 3연속 더블은 무인도로 직행해요.</li>
+        <li>무인도에선 ${JAIL_TURNS}턴 쉬거나, 더블을 굴리거나, ${JAIL_FEE}만을 내면 탈출해요.</li>
+        <li>내 도시에 다시 오면 별장 → 빌딩 → 랜드마크로 올릴 수 있어요.</li>
+        <li>올림픽 칸에서는 내 도시 하나를 개최지로 골라 통행료를 2배로 만들어요.</li>
+        <li>잔액이 0 이하가 되면 파산, 마지막까지 남은 사람이 승리해요.</li>
+        <li>${MAX_ROUND}라운드가 끝나도 승부가 나지 않으면 총자산 1위가 승리해요.</li>
+      </ul>
+    </details>`;
+  }
+
+  /* ---------- 모달 ---------- */
+  function RateTable({ idx, currentLevel }) {
+    const t = TILES[idx];
+    return html`<table className="rate">
+      <thead><tr><th>단계</th><th>비용</th><th>통행료</th></tr></thead>
+      <tbody>
+        ${LEVELS.map((name, lv) => html`<tr key=${lv} style=${lv === currentLevel ? { background: '#FFF6D6', fontWeight: 900 } : {}}>
+          <td>${name}</td>
+          <td>${lv === 0 ? fmt(t.price) : '+' + fmt(Math.round(t.price * BUILD_MULT[lv]))}</td>
+          <td>${fmt(baseToll(idx, lv))}</td>
+        </tr>`)}
+      </tbody>
+    </table>`;
+  }
+
+  function BuyModal({ s, dispatch }) {
+    const p = cur(s), t = TILES[p.pos], r = REGIONS[t.region];
+    return html`<${Modal} accent=${p.color} title="도시 구매" sub=${p.name + ' · 보유 ' + fmt(p.money)}>
+      <div className="mb-3 flex items-center gap-3">
+        <span style=${{ width: 14, height: 44, borderRadius: 6, background: r.color, border: '2px solid var(--ink)' }}></span>
+        <div className="min-w-0">
+          <div className="font-display text-3xl leading-none">${t.name}</div>
+          <div className="mt-1 text-sm muted">${r.name} 구역</div>
+        </div>
+        <div className="ml-auto font-display text-3xl">${fmt(t.price)}</div>
+      </div>
+      <${RateTable} idx=${p.pos} currentLevel=${0}/>
+      <p className="mt-2 text-xs muted">구매하면 다음에 올 때 건물을 올릴 수 있어요.</p>
+      <div className="mt-4 flex gap-2">
+        <button type="button" className="btn flex-1" onClick=${() => dispatch({ type: 'BUY', yes: true })}>${fmt(t.price)}에 구매하기</button>
+        <button type="button" className="btn btn-ghost" onClick=${() => dispatch({ type: 'BUY', yes: false })}>넘어가기</button>
+      </div>
+    <//>`;
+  }
+
+  function UpgradeModal({ s, dispatch }) {
+    const p = cur(s), t = TILES[p.pos], pr = s.props[p.pos], opts = upgradeOptions(s);
+    return html`<${Modal} accent=${p.color} title=${t.name + ' 건설'} sub=${p.name + ' · 보유 ' + fmt(p.money) + ' · 현재 ' + LEVELS[pr.level]}>
+      <${RateTable} idx=${p.pos} currentLevel=${pr.level}/>
+      <div className="mt-4 grid gap-2.5">
+        ${opts.map(o => html`<button key=${o.level} type="button" className="opt" onClick=${() => dispatch({ type: 'UPGRADE', level: o.level })}>
+          <${LevelIcon} level=${o.level} color=${p.color} size="34px"/>
+          <span className="min-w-0 flex-1">
+            <span className="font-display block text-xl leading-tight">${LEVELS[o.level]}</span>
+            <span className="text-xs muted">통행료 ${fmt(baseToll(p.pos, pr.level))} → ${fmt(baseToll(p.pos, o.level))}</span>
+          </span>
+          <span className="font-display text-xl">-${fmt(o.cost)}</span>
+        </button>`)}
+        <button type="button" className="btn btn-ghost" onClick=${() => dispatch({ type: 'UPGRADE', level: null })}>그냥 지나가기</button>
+      </div>
+    <//>`;
+  }
+
+  function CardModal({ s, dispatch }) {
+    const p = cur(s), t = TILES[p.pos];
+    return html`<${Modal} accent=${p.color} title=${t.name + ' 카드'} sub=${p.name}>
+      <${CardFace} card=${s.card}/>
+      <button type="button" className="btn mt-5 w-full" onClick=${() => dispatch({ type: 'CARD_OK' })}>확인</button>
+    <//>`;
+  }
+
+  function OlympicModal({ s, dispatch }) {
+    const p = cur(s);
+    return html`<${Modal} accent=${p.color} title="올림픽 개최" sub=${p.name + ' · 보너스 +' + fmt(OLYMPIC_BONUS) + ' 획득!'}>
+      <p className="mb-3 text-sm muted">내 도시 하나를 개최지로 고르면 통행료가 2배가 돼요. 이전 개최지는 해제됩니다.</p>
+      <div className="grid gap-2.5">
+        ${p.cities.map(i => html`<button key=${i} type="button" className="opt" onClick=${() => dispatch({ type: 'OLYMPIC_PICK', idx: i })}>
+          <span style=${{ width: 12, height: 34, borderRadius: 5, background: REGIONS[TILES[i].region].color, border: '2px solid var(--ink)' }}></span>
+          <span className="min-w-0 flex-1">
+            <span className="font-display block text-xl leading-tight">${TILES[i].name}${s.olympic === i ? ' (현재 개최지)' : ''}</span>
+            <span className="text-xs muted">${LEVELS[s.props[i].level]}</span>
+          </span>
+          <span className="font-display text-lg">${fmt(baseToll(i, s.props[i].level))} → ${fmt(baseToll(i, s.props[i].level) * 2)}</span>
+        </button>`)}
+        <button type="button" className="btn btn-ghost" onClick=${() => dispatch({ type: 'OLYMPIC_PICK', idx: null })}>개최하지 않기</button>
+      </div>
+    <//>`;
+  }
+
+  function GameOverModal({ s, dispatch, onSetup }) {
+    const win = s.players[s.winner];
+    const ranking = s.players.slice().sort((a, b) => (a.bankrupt - b.bankrupt) || (netWorth(s, b) - netWorth(s, a)));
+    return html`<${Modal} accent=${win.color} title=${win.name + ' 승리!'} sub=${s.timeUp ? MAX_ROUND + '라운드 종료 · 총자산 1위' : '라운드 ' + s.round + '에서 게임이 끝났어요'}>
+      <ol className="grid gap-2">
+        ${ranking.map((pl, i) => html`<li key=${pl.id} className="flex items-center gap-3" style=${{ opacity: pl.bankrupt ? .55 : 1 }}>
+          <span className="font-display w-5 text-xl">${i + 1}</span>
+          <span className="avatar" style=${{ background: pl.color, width: 32, height: 32, fontSize: '.95rem' }}>${pl.id + 1}</span>
+          <span className="min-w-0 flex-1 truncate font-bold">${pl.name}</span>
+          <span className="font-display text-lg">${pl.bankrupt ? '파산' : fmt(netWorth(s, pl))}</span>
+        </li>`)}
+      </ol>
+      <div className="mt-5 flex flex-wrap gap-2">
+        <button type="button" className="btn flex-1" onClick=${() => dispatch({ type: 'NEW_GAME', config: s.config, startMoney: s.startMoney })}>같은 설정으로 다시</button>
+        <button type="button" className="btn btn-ghost" onClick=${onSetup}>설정 바꾸기</button>
+      </div>
+    <//>`;
+  }
+
+  const defName = (i, isBot) => isBot ? '봇 ' + i : '플레이어 ' + (i + 1);
+
+  function SetupModal({ initial, startMoney, onStart, onCancel }) {
+    const [count, setCount] = useState(initial.length);
+    const [rows, setRows] = useState(() => DEFAULT_CONFIG.map((d, i) => initial[i] ? { ...initial[i] } : { ...d }));
+    const [money, setMoney] = useState(startMoney);
+    const setRow = (i, patch) => setRows(rows.map((r, k) => k === i ? { ...r, ...patch } : r));
+    const toggleBot = (i, isBot) => {
+      const r = rows[i];
+      const wasDefault = r.name === defName(i, r.isBot) || r.name.trim() === '';
+      setRow(i, { isBot, name: wasDefault ? defName(i, isBot) : r.name });
+    };
+    const start = () => onStart(rows.slice(0, count).map((r, i) => ({ name: r.name.trim() || defName(i, r.isBot), isBot: r.isBot })), money);
+    return html`<${Modal} accent="#17254A" title="새 게임 시작" sub="2~4명, 사람끼리 번갈아 하거나 봇과 겨뤄요">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <span className="font-bold">인원</span>
+        <div className="seg" role="group" aria-label="인원 수">
+          ${[2, 3, 4].map(n => html`<button key=${n} type="button" aria-pressed=${count === n} onClick=${() => setCount(n)}>${n}명</button>`)}
+        </div>
+        <span className="ml-auto font-bold">초기 자금</span>
+        <div className="seg" role="group" aria-label="초기 자금">
+          ${[200, 300, 500].map(m => html`<button key=${m} type="button" aria-pressed=${money === m} onClick=${() => setMoney(m)}>${m}만</button>`)}
+        </div>
+      </div>
+      <div className="grid gap-2.5">
+        ${rows.slice(0, count).map((r, i) => html`<div key=${i} className="flex items-center gap-2.5">
+          <span className="avatar" style=${{ background: PLAYER_COLORS[i] }}>${i + 1}</span>
+          <input type="text" id=${'pname' + i} aria-label=${'플레이어 ' + (i + 1) + ' 이름'} maxLength="8" value=${r.name} onChange=${e => setRow(i, { name: e.target.value })}/>
+          <div className="seg" role="group" aria-label=${'플레이어 ' + (i + 1) + ' 유형'}>
+            <button type="button" aria-pressed=${!r.isBot} onClick=${() => toggleBot(i, false)}>사람</button>
+            <button type="button" aria-pressed=${r.isBot} onClick=${() => toggleBot(i, true)}>봇</button>
+          </div>
+        </div>`)}
+      </div>
+      <p className="mt-3 text-xs muted">사람이 둘 이상이면 같은 화면에서 번갈아 플레이하는 핫시트 모드예요.</p>
+      <div className="mt-5 flex gap-2">
+        <button type="button" className="btn flex-1" onClick=${start}>게임 시작</button>
+        <button type="button" className="btn btn-ghost" onClick=${onCancel}>닫기</button>
+      </div>
+    <//>`;
+  }
+
+  /* ---------- 앱 ---------- */
+  function Logo() {
+    const letters = ['마', '블', ' ', '시', '티'];
+    return html`<span aria-label="마블 시티">${letters.map((c, i) => html`<span key=${i} style=${{ color: PLAYER_COLORS[i % 4] }}>${c === ' ' ? ' ' : c}</span>`)}</span>`;
+  }
+
+  function App() {
+    const [s, dispatch] = useReducer(reduce, undefined, () => newGame(DEFAULT_CONFIG.slice(0, DEFAULT_COUNT), 300));
+    const [setupOpen, setSetupOpen] = useState(true);
+    const [fast, setFast] = useState(false);
+    const p = cur(s);
+
+    useEffect(() => {
+      if (setupOpen) return;
+      const plan = autoPlan(s);
+      if (!plan) return;
+      const t = setTimeout(() => dispatch(plan.action), Math.round(plan.delay * (fast ? 0.4 : 1)));
+      return () => clearTimeout(t);
+    }, [s, setupOpen, fast]);
+
+    const human = !p.isBot;
+    const modalOn = !setupOpen;
+    return html`<div className="mx-auto w-full max-w-[1200px]">
+      <header className="flex flex-wrap items-center justify-between gap-3 py-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <h1 className="font-display text-4xl leading-none"><${Logo}/></h1>
+          <span className="panel px-3 py-1 text-sm font-bold" style=${{ boxShadow: '0 2px 0 var(--ink)' }}>라운드 ${s.round} / ${MAX_ROUND}</span>
+          <span className="hidden text-sm muted sm:inline">금액 단위: 만원</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <button type="button" className="btn btn-ghost btn-sm" aria-pressed=${fast} onClick=${() => setFast(!fast)}>빠른 진행 ${fast ? 'ON' : 'OFF'}</button>
+          <button type="button" className="btn btn-sm" onClick=${() => setSetupOpen(true)}>새 게임 시작</button>
+        </div>
+      </header>
+      <main className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_370px]">
+        <${Board} s=${s} dispatch=${dispatch}/>
+        <aside className="grid min-w-0 gap-4">
+          <section aria-label="플레이어" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+            ${s.players.map(pl => html`<${PlayerCard} key=${pl.id} s=${s} pl=${pl}/>`)}
+          </section>
+          <${LogPanel} s=${s}/>
+          <${Rules}/>
+        </aside>
+      </main>
+      ${modalOn && human && s.phase === 'buy' ? html`<${BuyModal} s=${s} dispatch=${dispatch}/>` : null}
+      ${modalOn && human && s.phase === 'upgrade' ? html`<${UpgradeModal} s=${s} dispatch=${dispatch}/>` : null}
+      ${modalOn && human && s.phase === 'card' ? html`<${CardModal} s=${s} dispatch=${dispatch}/>` : null}
+      ${modalOn && human && s.phase === 'olympic' ? html`<${OlympicModal} s=${s} dispatch=${dispatch}/>` : null}
+      ${modalOn && s.phase === 'gameover' ? html`<${GameOverModal} s=${s} dispatch=${dispatch} onSetup=${() => setSetupOpen(true)}/>` : null}
+      ${setupOpen ? html`<${SetupModal} key=${s.logId === 2 ? 'init' : 'again'} initial=${s.config} startMoney=${s.startMoney}
+        onStart=${(config, money) => { dispatch({ type: 'NEW_GAME', config, startMoney: money }); setSetupOpen(false); }}
+        onCancel=${() => setSetupOpen(false)}/>` : null}
+    </div>`;
+  }
+
+  ReactDOM.createRoot(document.getElementById('root')).render(html`<${App}/>`);
+})();
+</script>
+
+</body></html>
